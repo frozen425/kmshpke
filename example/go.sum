@@ -76,10 +76,10 @@ github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10 h1:GFCKgm
 github.com/planetscale/vtprotobuf v0.6.1-0.20240319094008-0393e58bdf10/go.mod h1:t/avpk3KcrXxUnYOhZhMXJlSEyie6gQbtLq5NM3loB8=
 github.com/salrashid123/kmshpke v0.0.1 h1:rxzCg+y5RH9ZG2OerB9J+wtmye0fUesT9jsKG43C1UU=
 github.com/salrashid123/kmshpke v0.0.1/go.mod h1:l+TqLz+BGMkfMkEqWfaSlNYpP4WnN2HDbUqHn+otam4=
-github.com/salrashid123/kmshpke/awskms v0.0.1 h1:R67el2WbIc4pXmoCib1rKtKCLAJt0mk18XkYqzP/ejg=
-github.com/salrashid123/kmshpke/awskms v0.0.1/go.mod h1:cVQA584FgZvD0nxCIJusI8mBAVaza7I4bm/s/SY9clc=
-github.com/salrashid123/kmshpke/gcpkms v0.0.1 h1:DtA/QezHtpz4YbWsP2pSUAiKKlR/3upC7MV8PZMIqSQ=
-github.com/salrashid123/kmshpke/gcpkms v0.0.1/go.mod h1:E0ua7Vfj8yityC40KuyIES9oGvNPz3RXxT5lO2IAFeI=
+github.com/salrashid123/kmshpke/awskms v0.0.2 h1:HOZ8nv/zGavNGVWWKEJwrHc7QZJaU7x/Y/fX0hm+b7M=
+github.com/salrashid123/kmshpke/awskms v0.0.2/go.mod h1:kSnIstK0qGmWY4/UptHxjMuKh/fFOIY2irB56bHp1N8=
+github.com/salrashid123/kmshpke/gcpkms v0.0.2 h1:XVbH91/dXzyWK7dV/jSABzF/jfrj7se/KdsPh1fGTnQ=
+github.com/salrashid123/kmshpke/gcpkms v0.0.2/go.mod h1:xuqc9BmT7etBsMPYeTDsHj5qHtgXl9qifMpevMScgTg=
 github.com/stretchr/testify v1.12.1 h1:EuwCh5fleGS7H32xRwO3wRGT7DxrDhLAT6FF8MpWDWE=
 github.com/stretchr/testify v1.12.1/go.mod h1:MDEgiDPPsNp5cuIrHPPCyornHKgEVbtFUmoNlxoYthg=
 go.opentelemetry.io/auto/sdk v1.2.1 h1:jXsnJ4Lmnqd11kwkBV2LgLoFMZKizbCi5fNZ/ipaZ64=
