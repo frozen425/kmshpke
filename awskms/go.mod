@@ -2,7 +2,7 @@ module github.com/salrashid123/kmshpke/awskms
 
 go 1.27.0
 
-replace github.com/salrashid123/kmshpke => ../
+// replace github.com/salrashid123/kmshpke => ../
 
 require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.29

@@ -30,3 +30,5 @@ github.com/aws/smithy-go v1.29.0 h1:Ab/tU0YZ/n8dgnbV9LOit9rB1HXhL8/yNVt4akZLasc=
 github.com/aws/smithy-go v1.29.0/go.mod h1:YE2RhdIuDbA5E5bTdciG9KrW3+TiEONeUWCqxX9i1Fc=
 github.com/go-openapi/testify/v2 v2.8.2 h1:CD2nIL/Nl3FK4XAxfC2qdZR3mSF+8XalXE4P7KAsLt0=
 github.com/go-openapi/testify/v2 v2.8.2/go.mod h1:4gUN8jC+RqOE2qjW/vDmfyTvl5BCht4qL7oca0odrak=
+github.com/salrashid123/kmshpke v0.0.1 h1:rxzCg+y5RH9ZG2OerB9J+wtmye0fUesT9jsKG43C1UU=
+github.com/salrashid123/kmshpke v0.0.1/go.mod h1:l+TqLz+BGMkfMkEqWfaSlNYpP4WnN2HDbUqHn+otam4=
