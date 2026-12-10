@@ -2,18 +2,12 @@ module main
 
 go 1.27.0
 
-replace github.com/salrashid123/kmshpke => ../
-
-replace github.com/salrashid123/kmshpke/gcpkms => ../gcpkms
-
-replace github.com/salrashid123/kmshpke/awskms => ../awskms
-
 require (
 	cloud.google.com/go/kms v1.37.0
-	github.com/aws/aws-sdk-go-v2/config v1.33.29
-	github.com/aws/aws-sdk-go-v2/service/kms v1.64.0
-	github.com/salrashid123/kmshpke/awskms v0.0.0-00010101000000-000000000000
-	github.com/salrashid123/kmshpke/gcpkms v0.0.0-00010101000000-000000000000
+	github.com/aws/aws-sdk-go-v2/config v1.33.30
+	github.com/aws/aws-sdk-go-v2/service/kms v1.64.1
+	github.com/salrashid123/kmshpke/awskms v0.0.1
+	github.com/salrashid123/kmshpke/gcpkms v0.0.1
 )
 
 require (
@@ -24,7 +18,7 @@ require (
 	cloud.google.com/go/iam v1.14.0 // indirect
 	cloud.google.com/go/longrunning v1.5.0 // indirect
 	github.com/aws/aws-sdk-go-v2 v1.49.1 // indirect
-	github.com/aws/aws-sdk-go-v2/credentials v1.21.10 // indirect
+	github.com/aws/aws-sdk-go-v2/credentials v1.21.11 // indirect
 	github.com/aws/aws-sdk-go-v2/feature/ec2/imds v1.20.13 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.16 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.16 // indirect
@@ -34,7 +28,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/signin v1.15.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sso v1.40.0 // indirect
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.45.0 // indirect
-	github.com/aws/aws-sdk-go-v2/service/sts v1.56.0 // indirect
+	github.com/aws/aws-sdk-go-v2/service/sts v1.56.1 // indirect
 	github.com/aws/smithy-go v1.29.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
@@ -43,7 +37,7 @@ require (
 	github.com/google/s2a-go v0.1.11 // indirect
 	github.com/googleapis/enterprise-certificate-proxy v0.3.25 // indirect
 	github.com/googleapis/gax-go/v2 v2.27.0 // indirect
-	github.com/salrashid123/kmshpke v0.0.0-00010101000000-000000000000 // indirect
+	github.com/salrashid123/kmshpke v0.0.1 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.1 // indirect
 	go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc v0.67.0 // indirect
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.69.0 // indirect

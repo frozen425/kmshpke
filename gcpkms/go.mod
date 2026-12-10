@@ -7,7 +7,7 @@ replace github.com/salrashid123/kmshpke => ../
 require (
 	cloud.google.com/go/kms v1.37.0
 	github.com/go-openapi/testify/v2 v2.8.2
-	github.com/salrashid123/kmshpke v0.0.0-00010101000000-000000000000
+	github.com/salrashid123/kmshpke v0.0.1
 )
 
 require (

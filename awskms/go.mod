@@ -8,7 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.29
 	github.com/aws/aws-sdk-go-v2/service/kms v1.64.0
 	github.com/go-openapi/testify/v2 v2.8.2
-	github.com/salrashid123/kmshpke v0.0.0-00010101000000-000000000000
+	github.com/salrashid123/kmshpke v0.0.1
 )
 
 require (
