@@ -8,28 +8,60 @@ on:
     branches:
       - main
 
-env:
-  CICD_SA_JSON: ${{ secrets.CICD_SA_JSON }}
-  CICD_AWS_ACCESS_KEY: ${{ secrets.CICD_AWS_ACCESS_KEY }}    
-  CICD_AWS_ACCESS_SECRET: ${{ secrets.CICD_AWS_ACCESS_SECRET }} 
-  CICD_AWS_REGION: ${{ secrets.CICD_AWS_REGION }} 
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-go@v5
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
           go-version-file: 'go.mod'
 
+      - name: Vet and test root SPKI module
+        env:
+          GOWORK: "off"
+        run: |
+          go mod verify
+          go vet -mod=readonly .
+          go test -mod=readonly -race -v -count=1 .
 
       - name: Run tests GCP
         working-directory: gcpkms
-        run: go test -v .
+        env:
+          CICD_SA_JSON: ${{ secrets.CICD_SA_JSON }}
+          REQUIRE_LIVE_KMS: ${{ github.event_name == 'push' && '1' || '0' }}
+        run: |
+          GOWORK=off go mod verify
+          GOWORK=off go list -mod=readonly -test -deps ./... > /dev/null
+          go vet -mod=readonly .
+          go test -mod=readonly -race -v -count=1 .
 
       - name: Run tests AWS
         working-directory: awskms
-        run: go test -v .
+        env:
+          CICD_AWS_ACCESS_KEY: ${{ secrets.CICD_AWS_ACCESS_KEY }}
+          CICD_AWS_ACCESS_SECRET: ${{ secrets.CICD_AWS_ACCESS_SECRET }}
+          CICD_AWS_REGION: ${{ secrets.CICD_AWS_REGION }}
+          REQUIRE_LIVE_KMS: ${{ github.event_name == 'push' && '1' || '0' }}
+        run: |
+          GOWORK=off go mod verify
+          GOWORK=off go list -mod=readonly -test -deps ./... > /dev/null
+          go vet -mod=readonly .
+          go test -mod=readonly -race -v -count=1 .
+
+      - name: Verify examples compile
+        working-directory: example
+        run: |
+          GOWORK=off go mod verify
+          GOWORK=off go list -mod=readonly -deps ./... > /dev/null
+          go vet -mod=readonly ./...
+          go build -mod=readonly ./...
+
+      - name: Smoke-test multi-module fuzz soak harness
+        run: ./scripts/fuzz-soak.sh --fuzztime 1s --skip-race

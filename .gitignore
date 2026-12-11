@@ -1,0 +1,14 @@
+# Build and test artifacts
+dist/
+*.test
+*.out
+coverage.txt
+
+# OS and editor artifacts
+.DS_Store
+
+# Local credential and key scratch files
+*sa*.json
+*.der
+*.b64
+*.nist

@@ -1,34 +1,33 @@
 # Post Quantum Cryptography crypto/hpke Encryption wrapper for GCP and AWS KMS
 
-This is a simple go library and which implements  `Hybrid Public Key Encryption (HPKE)` for KMS based PQC keys based off of `ML-KEM`.
+This is a Go library that implements HPKE for KMS-based Post-Quantum Cryptography (PQC) keys backed by `ML-KEM` (`ML-KEM-768` and `ML-KEM-1024`).
 
-You can use this to perform basic Hybrid Encryption (HPKE) where the encapsulation key is ML-KEM.
+You can use this library to perform Hybrid Public Key Encryption (HPKE) where the encapsulation key is ML-KEM and the non-exportable decapsulation private key resides inside a cloud KMS.
 
-It uses the standard `go1.24.0+` [crypto/mlkem](https://pkg.go.dev/crypto/mlkem@go1.24.0) library formatted for to be compatible with [crypto/hpke](https://pkg.go.dev/crypto/hpke). 
+It uses the standard Go `1.26+` / `1.27.0` [`crypto/hpke`](https://pkg.go.dev/crypto/hpke) and [`crypto/mlkem`](https://pkg.go.dev/crypto/mlkem) packages.
 
-This library also supports various cloud provider's KMSs where the private key is on the KMS
+Supported cloud KMS providers:
 
 * Google Cloud KMS
 * AWS KMS
 
->> NOTE: this library is note supported by Google
+>> NOTE: this library is not supported by Google
 
 Also see:
 
 * [NIST Post-Quantum Cryptography Project](https://csrc.nist.gov/Projects/Post-Quantum-Cryptography)
 * [crypto: post-quantum support roadmap](https://github.com/golang/go/issues/64537)
-* Key Encapsulation [ML-KEM](https://csrc.nist.gov/pubs/fips/203/final)
-* [Internet X.509 Public Key Infrastructure - Algorithm Identifiers for the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM)](https://datatracker.ietf.org/doc/draft-ietf-lamps-kyber-certificates/08/)
+* Key Encapsulation [ML-KEM (NIST FIPS 203)](https://csrc.nist.gov/pubs/fips/203/final)
+* [Internet X.509 Public Key Infrastructure - Algorithm Identifiers for the Module-Lattice-Based Key-Encapsulation Mechanism (ML-KEM)](https://datatracker.ietf.org/doc/rfc9881/)
 * [Post-Quantum Cryptography (PQC) scratchpad](https://github.com/salrashid123/pqc_scratchpad)
 
-
-Also see
+Related projects:
 
 - [AEAD encryption using Post Quantum Cryptography (ML-KEM)](https://github.com/salrashid123/go-pqc-wrapping)
-   This uses Hashicorps KMS Wrapper library and a protobuf format to save everything
+   Uses HashiCorp's KMS Wrapper library and a protobuf format to save ciphertexts.
 
-- [Json Web Encryption (JWE) using Post Quantum Cryptography (ML-KEM)](https://github.com/salrashid123/jwe-pqc)
-   This is just JSON/JWE format
+- [JSON Web Encryption (JWE) using Post Quantum Cryptography (ML-KEM)](https://github.com/salrashid123/jwe-pqc)
+   Uses JSON/JWE formatting.
 
 ---
 
@@ -36,43 +35,47 @@ Also see
 
 ## Usage
 
-The basic usage to encapsulate (encrypt) and decapsulate (decrypt) using a KMS (in this case GCP KMS)
-
-To encrypt, you need to provide the PEM format of the ML-KEM public key:
+Basic single-shot usage to encapsulate (encrypt) and decapsulate (decrypt) using Google Cloud KMS:
 
 ```golang
 import (
+	"context"
+	"crypto/hpke"
+	"encoding/base64"
+	"flag"
+	"fmt"
+	"os"
+
 	kms "cloud.google.com/go/kms/apiv1"
 	"github.com/salrashid123/kmshpke/gcpkms"
 )
 
 var (
-	kmsURI        = flag.String("kmsURI", "projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_1/cryptoKeyVersions/1", "PrivateKey Key on KMS")
-	encryptedBlob = flag.String("encryptedBlob", "/tmp/encrypted.json", "Encrypted Blob")
-	publicKey     = flag.String("publicKey", "certs/pub-ml-kem-768-public-gcpkms.pem", "Public Key")
+	kmsURI    = flag.String("kmsURI", "projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_1/cryptoKeyVersions/1", "PrivateKey Key on KMS")
+	publicKey = flag.String("publicKey", "certs/pub-ml-kem-768-public-gcpkms.pem", "Public Key")
 )
 
 	ctx := context.Background()
 
-    // you can usually read the PEM Public KEM key file like this
-	pubPEMBytes, err := os.ReadFile("pub-ml-kem-768-public-gcpkms.pem")
+	// Read the PEM-encoded SubjectPublicKeyInfo ML-KEM public key
+	pubPEMBytes, err := os.ReadFile(*publicKey)
 
-    // then initialize a KMS client
-	kmsclient, err := kms.NewKeyManagementClient(ctx)
-	defer kmsclient.Close()
+	// Initialize a KMS client
+	kmsClient, err := kms.NewKeyManagementClient(ctx)
+	defer kmsClient.Close()
 
-    // create an ecapsulation key
+	// Create an encapsulation key offline from PEM
 	encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, "", nil)
-	// or retrieve the KMS public key via API
-	//encapKey, err := gcpkms.NewEncapsulatorMLKEM768(nil, *kmsURI, kmsclient)
+	// Or fetch the KMS public key via API:
+	// encapKey, err := gcpkms.NewEncapsulatorMLKEM768(nil, *kmsURI, kmsClient)
+	// Or supply both to cross-verify the local PEM against the live KMS public key:
+	// encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, *kmsURI, kmsClient)
 
-
-    // Encrypt with the PublicKey
+	// Encrypt with the PublicKey
 	hpkePub, err := hpke.NewMLKEMPublicKey(encapKey)
 
 	kdf := hpke.HKDFSHA256()
 	aead := hpke.AES256GCM()
-
 	info := []byte("my-app-context")
 
 	plaintext := []byte("secret payload")
@@ -80,21 +83,21 @@ var (
 
 	fmt.Printf("Encapsulated secret %s\n", base64.StdEncoding.EncodeToString(ciphertext))
 
-    // Decrypt with theprivate key
-	decapKey, err := gcpkms.NewDecapsulatorMLKEM768(*kmsURI, kmsclient)
+	// Decrypt with the KMS-backed private key (supports optional gcpkms.WithContext / gcpkms.WithRPCTimeout)
+	decapKey, err := gcpkms.NewDecapsulatorMLKEM768(*kmsURI, kmsClient)
 
 	hpkePriv, err := hpke.NewMLKEMPrivateKey(decapKey)
 
-	recoveredplaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
+	recoveredPlaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
 
-	fmt.Printf("Decapsulated: %s\n", string(recoveredplaintext))
+	fmt.Printf("Decapsulated: %s\n", string(recoveredPlaintext))
 ```
 
 ## GCP KMS
 
-This library also support encapsulation using [GCP KMS MLKEM](https://docs.cloud.google.com/kms/docs/key-encapsulation-mechanisms) (yes, i'm aware [go-kms-wrapping](https://github.com/hashicorp/go-kms-wrapping) supports KMS but it doesn't yet support ML-KEM)
+This library supports encapsulation and decapsulation using [GCP KMS ML-KEM](https://docs.cloud.google.com/kms/docs/key-encapsulation-mechanisms) (while [go-kms-wrapping](https://github.com/hashicorp/go-kms-wrapping) supports KMS, it does not yet natively target Go's `crypto/hpke` ML-KEM interfaces).
 
-To use this mode, first create a kms key
+First, create a KMS key:
 
 ```bash
 gcloud kms keyrings create kem_kr --location=global
@@ -106,16 +109,15 @@ gcloud kms keys create kem_key_1 \
     --default-algorithm ml-kem-768 \
     --protection-level "software"
 
-
 gcloud kms keys versions get-public-key 1 \
     --key kem_key_1 \
     --keyring kem_kr \
-    --location global  \
+    --location global \
     --output-file /tmp/kem_pub.nist \
     --public-key-format nist-pqc
 ```
 
-The extract the public key into PEM format:
+Extract the public key into PEM format:
 
 ```bash
 $ openssl --version
@@ -134,29 +136,25 @@ $ { echo -n "MIIEsjALBglghkgBZQMEBAIDggShAA==" | base64 -d ; cat /tmp/kem_pub.ni
    | openssl pkey -inform DER -pubin -pubout -out certs/pub-ml-kem-768-public-gcpkms.pem
 ```
 
-The full example would be
-
-For Direct:
+For direct single-shot `hpke.Seal` / `hpke.Open`:
 
 ```golang
-
 	ctx := context.Background()
 
 	pubPEMBytes, err := os.ReadFile("pub-ml-kem-768-public-gcpkms.pem")
 
-	kmsclient, err := kms.NewKeyManagementClient(ctx)
-	defer kmsclient.Close()
+	kmsClient, err := kms.NewKeyManagementClient(ctx)
+	defer kmsClient.Close()
 
-    // Encrypt
+	// Encrypt
 	encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, "", nil)
-	// or
-	//encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, *kmsURI, kmsclient)
+	// Or cross-verify PEM against KMS:
+	// encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, *kmsURI, kmsClient)
 
 	hpkePub, err := hpke.NewMLKEMPublicKey(encapKey)
 
 	kdf := hpke.HKDFSHA256()
 	aead := hpke.AES256GCM()
-
 	info := []byte("my-app-context")
 
 	plaintext := []byte("secret payload")
@@ -164,49 +162,51 @@ For Direct:
 
 	fmt.Printf("Encapsulated secret %s\n", base64.StdEncoding.EncodeToString(ciphertext))
 
-    // Decrypt
-	decapKey, err := gcpkms.NewDecapsulatorMLKEM768(*kmsURI, kmsclient)
+	// Decrypt
+	decapKey, err := gcpkms.NewDecapsulatorMLKEM768(*kmsURI, kmsClient)
 
 	hpkePriv, err := hpke.NewMLKEMPrivateKey(decapKey)
 
-	recoveredplaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
+	recoveredPlaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
 
-	fmt.Printf("Decapsulated: %s\n", string(recoveredplaintext))
+	fmt.Printf("Decapsulated: %s\n", string(recoveredPlaintext))
 ```
 
-If you want to use a `Sender/Recipient`:
+For streaming `Sender` / `Recipient` contexts (note that `Sender.Seal` and `Recipient.Open` take per-message AEAD associated data `aad` as their first parameter, distinct from KeySchedule `info`):
 
 ```golang
 	pubPEMBytes, err := os.ReadFile("pub-ml-kem-768-public-gcpkms.pem")
 
-	kmsclient, err := kms.NewKeyManagementClient(ctx)
-	defer kmsclient.Close()
+	kmsClient, err := kms.NewKeyManagementClient(ctx)
+	defer kmsClient.Close()
 
 	encapKey, err := gcpkms.NewEncapsulatorMLKEM768(pubPEMBytes, "", nil)
-
 	hpkePub, err := hpke.NewMLKEMPublicKey(encapKey)
+
+	decapKey, err := gcpkms.NewDecapsulatorMLKEM768(*kmsURI, kmsClient)
+	hpkePriv, err := hpke.NewMLKEMPrivateKey(decapKey)
 
 	kdf := hpke.HKDFSHA256()
 	aead := hpke.AES256GCM()
-
 	info := []byte("my-app-context")
+	aad := []byte("my-message-aad")
 
 	enc, sender, err := hpke.NewSender(hpkePub, kdf, aead, info)
 
-	sciphertext, err := sender.Seal(info, []byte("secret message"))
+	sciphertext, err := sender.Seal(aad, []byte("secret message"))
 
 	fmt.Printf("Encapsulated secret %s\n", base64.StdEncoding.EncodeToString(sciphertext))
 
 	recipient, err := hpke.NewRecipient(enc, hpkePriv, kdf, aead, info)
 
-	cplaintext, err := recipient.Open(info, sciphertext)
+	cplaintext, err := recipient.Open(aad, sciphertext)
 
 	fmt.Printf("Decapsulated: %s\n", string(cplaintext))
 ```
 
-the KMS URI is `projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_1/cryptoKeyVersions/1 `
+The KMS URI format is `projects/core-eso/locations/global/keyRings/kem_kr/cryptoKeys/kem_key_1/cryptoKeyVersions/1`.
 
-As an example, 
+To run the example using Application Default Credentials:
 
 ```bash
 cd example/
@@ -217,23 +217,21 @@ go run gcpkms/main.go \
 
 ## AWS KMS
 
-This library also support encapsulation using [AWS KMS MLKEM](https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html) 
+This library also supports encapsulation and decapsulation using [AWS KMS ML-KEM](https://docs.aws.amazon.com/kms/latest/developerguide/pqkeys.html).
 
-To use this mode, first create a kms key and specify the `--kmsURI` as the _fully qualified arn_
-
-for example, if the key is described as 
+First, create an ML-KEM KMS key and specify `--kmsURI` as the key ARN (or key ID / alias):
 
 ```bash
-export AWS_ACCESS_KEY_ID=AKIAU-redacted
-export AWS_SECRET_ACCESS_KEY=TJ-Doredacted
+export AWS_ACCESS_KEY_ID=AKIA-redacted
+export AWS_SECRET_ACCESS_KEY=redacted
 export AWS_REGION="us-east-2"
 
-$ aws kms describe-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" 
+$ aws kms describe-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7"
 {
     "KeyMetadata": {
-        "AWSAccountId": "2917388redacted",
+        "AWSAccountId": "123456789012",
         "KeyId": "44bf6a95-1106-42bc-b6d8-fe1fc724c3f7",
-        "Arn": "arn:aws:kms:us-east-2:291738redacted:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7",
+        "Arn": "arn:aws:kms:us-east-2:123456789012:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7",
         "CreationDate": "2026-12-03T16:14:19.401000-05:00",
         "Enabled": true,
         "Description": "",
@@ -241,22 +239,29 @@ $ aws kms describe-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1f
         "KeyState": "Enabled",
         "Origin": "AWS_KMS",
         "KeyManager": "CUSTOMER",
-        "CustomerMasterKeySpec": "ML_KEM_768"
+        "CustomerMasterKeySpec": "ML_KEM_768",
+        "KeySpec": "ML_KEM_768"
     }
 }
 
-### to acquire the public PEM formatted key:
-# aws kms get-public-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7"  --output text --query PublicKey > /tmp/PublicKey.b64
+### acquire the public PEM formatted key:
+# aws kms get-public-key --region=us-east-2 --key-id="44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" --output text --query PublicKey > /tmp/PublicKey.b64
 # openssl enc -d -base64 -A -in /tmp/PublicKey.b64 -out /tmp/PublicKey.der
-# openssl pkey -inform DER -pubin -in /tmp/PublicKey.der -outform PEM -out certs/pub-mlkem-768-public-awskms.pem
+# openssl pkey -inform DER -pubin -in /tmp/PublicKey.der -outform PEM -out certs/pub-ml-kem-768-public-awskms.pem
 ```
 
-the ARN is `"arn:aws:kms:us-east-2:291738886548:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" `
+The ARN format is `"arn:aws:kms:us-east-2:123456789012:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7"`.
 
-As an example, 
+Example usage:
 
 ```golang
 import (
+	"context"
+	"crypto/hpke"
+	"encoding/base64"
+	"flag"
+	"fmt"
+	"os"
 
 	"github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/kms"
@@ -264,20 +269,17 @@ import (
 )
 
 var (
-	kmsURI        = flag.String("kmsURI", "arn:aws:kms:us-east-2:291738886548:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7", "PrivateKey Key on KMS")
-	encryptedBlob = flag.String("encryptedBlob", "/tmp/encrypted.json", "Encrypted Blob")
-	publicKey     = flag.String("publicKey", "certs/pub-ml-kem-768-public-awskms.pem", "Public Key")
+	kmsURI    = flag.String("kmsURI", "arn:aws:kms:us-east-2:123456789012:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7", "PrivateKey Key on KMS")
+	publicKey = flag.String("publicKey", "certs/pub-ml-kem-768-public-awskms.pem", "Public Key")
 )
 
 func main() {
 	flag.Parse()
 
-	cfg, err := config.LoadDefaultConfig(context.TODO())
+	cfg, err := config.LoadDefaultConfig(context.Background())
 	kmsClient := kms.NewFromConfig(cfg)
 
 	pubPEMBytes, err := os.ReadFile(*publicKey)
-
-	fmt.Println(string(pubPEMBytes))
 
 	encapKey, err := awskms.NewEncapsulatorMLKEM768(pubPEMBytes, "", nil)
 
@@ -296,62 +298,77 @@ func main() {
 
 	hpkePriv, err := hpke.NewMLKEMPrivateKey(decapKey)
 
-	recoveredplaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
+	recoveredPlaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
 
-	fmt.Printf("Decapsulated: %s\n", string(recoveredplaintext))
+	fmt.Printf("Decapsulated: %s\n", string(recoveredPlaintext))
+}
 ```
 
-also see:
+To run the AWS example:
 
 ```bash
 cd example/
 go run awskms/main.go \
-   --kmsURI="arn:aws:kms:us-east-2:291738886548:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" \
+   --kmsURI="arn:aws:kms:us-east-2:123456789012:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7" \
    --publicKey=certs/pub-ml-kem-768-public-awskms.pem
 ```
 
 ---
 
-
 ## PEM Key Conversion
 
-The base interface allows for encapsulation/decapsulation and if you wanted a utility to convert the public key between PEM and go formats
+The root `kmshpke` package provides canonical RFC 9881 / FIPS 203 conversion helpers between X.509 `SubjectPublicKeyInfo` PEM/DER and raw ML-KEM encapsulation keys:
 
-This this library also comes with built in conversion utilites
-
-- `GetEncapsulationKeyFromSubjectPublicKeyInfoPEM`:  converts a PEM bytes of `SubjectPublicKeyInfo` struct to the raw encapsulation key bytes
+- `GetEncapsulationKeyFromSubjectPublicKeyInfoPEM`: validates and converts `SubjectPublicKeyInfo` PEM bytes to raw ML-KEM encapsulation key bytes and algorithm OID.
 
 ```golang
 func GetEncapsulationKeyFromSubjectPublicKeyInfoPEM(in []byte) ([]byte, asn1.ObjectIdentifier, error)
 ```
 
-- `GetSubjectPublicKeyInfoPEMFromEncapsulationKey`:  converts encapsulation key bytes to  `SubjectPublicKeyInfo`  PEM bytes
+- `GetSubjectPublicKeyInfoPEMFromEncapsulationKey`: validates raw ML-KEM encapsulation key bytes (including the NIST FIPS 203 Section 7.2 modulus check) and converts them to canonical `SubjectPublicKeyInfo` PEM bytes.
 
 ```golang
 func GetSubjectPublicKeyInfoPEMFromEncapsulationKey(in []byte, keyoid asn1.ObjectIdentifier) ([]byte, error)
 ```
 
+- Typed SPKI PEM/DER parsers (`ParseEncapsulationKey768FromSPKIPEM`, `ParseEncapsulationKey1024FromSPKIPEM`, `ParseEncapsulationKey768FromSPKIDER`, `ParseEncapsulationKey1024FromSPKIDER`).
+
 ```asn1
 SubjectPublicKeyInfo ::= SEQUENCE {
     algorithm         AlgorithmIdentifier,
-    subjectPublicKey  BIT STRING 
+    subjectPublicKey  BIT STRING
 }
 
 AlgorithmIdentifier ::= SEQUENCE {
-    algorithm         OBJECT IDENTIFIER,
-    parameters        ANY DEFINED BY algorithm OPTIONAL
+    algorithm         OBJECT IDENTIFIER
+    -- parameters MUST be absent for id-alg-ml-kem-768 and id-alg-ml-kem-1024 (RFC 9881)
 }
+```
 
-PrivateKeyInfo ::= SEQUENCE {
-  version                   Version,
-  privateKeyAlgorithm       PrivateKeyAlgorithmIdentifier,
-  privateKey                PrivateKey,
-  attributes                [0] IMPLICIT Attributes OPTIONAL
-}
+---
 
-Version ::= INTEGER
-PrivateKeyAlgorithmIdentifier ::= AlgorithmIdentifier
-PrivateKey ::= OCTET STRING
-Attributes ::= SET OF Attribute
+## Fuzzing and Soak Testing
+
+This repository includes six hermetic Go native `testing.F` fuzz targets covering RFC 7468 / RFC 9881 SPKI PEM/DER parsing, NIST FIPS 203 ML-KEM-768 and ML-KEM-1024 encapsulation/decapsulation (including `crypto/mlkem/mlkemtest` derandomized KATs and implicit rejection), single-shot/streaming/hybrid `crypto/hpke`, AWS KMS alias-pinning and metadata boundaries, and Google Cloud KMS Castagnoli CRC32C and resource-name integrity boundaries:
+
+* `kmshpke`: `FuzzParseSPKIPEM`, `FuzzParseSPKIDER`
+* `kmshpke/awskms`: `FuzzAWSKMSHPKERoundTripAndTamper`, `FuzzAWSKMSPublicKeyAndConfigBoundary`
+* `kmshpke/gcpkms`: `FuzzGCPKMSHPKERoundTripAndCRC32C`, `FuzzGCPKMSPublicKeyAndCRC32CBoundary`
+
+Use `scripts/fuzz-soak.sh` to run pre-fuzz `-race` seed checks followed by configurable soak durations across all modules offline (no cloud credentials required):
+
+```bash
+# List all discovered fuzz targets
+./scripts/fuzz-soak.sh --list
+
+# Quick developer smoke soak (5s per target, ~30s total)
+./scripts/fuzz-soak.sh --profile smoke
+
+# Extended pre-release soak (5m per target, ~30m total)
+./scripts/fuzz-soak.sh --profile deep
+
+# Custom soak duration or fixed iteration count scoped to one module or target
+./scripts/fuzz-soak.sh --module gcpkms --fuzztime 45s
+./scripts/fuzz-soak.sh --target FuzzAWSKMSHPKERoundTripAndTamper --fuzztime 50000x
 ```
 

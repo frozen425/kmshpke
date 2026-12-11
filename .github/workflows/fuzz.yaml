@@ -1,0 +1,103 @@
+name: Fuzz Soak Suite
+
+on:
+  push:
+    branches:
+      - 'fuzz-soak/**'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Soak profile (smoke=5s, short=15s, medium=1m, deep=5m, marathon=15m per target)'
+        required: false
+        default: 'short'
+        type: choice
+        options:
+          - smoke
+          - short
+          - medium
+          - deep
+          - marathon
+      fuzztime:
+        description: 'Optional explicit -fuzztime override (e.g. 30s, 3m, 50000x)'
+        required: false
+        default: ''
+        type: string
+      module:
+        description: 'Module scope to fuzz'
+        required: false
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - root
+          - awskms
+          - gcpkms
+  schedule:
+    - cron: '0 6 * * 0'
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz-soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: 'go.mod'
+
+      - name: Run hermetic multi-module fuzz soak
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_PROFILE: ${{ inputs.profile }}
+          INPUT_FUZZTIME: ${{ inputs.fuzztime }}
+          INPUT_MODULE: ${{ inputs.module }}
+        run: |
+          profile="${INPUT_PROFILE:-short}"
+          if [ "${EVENT_NAME}" = "schedule" ]; then
+            profile="medium"
+          elif [ "${EVENT_NAME}" = "push" ]; then
+            branch_profile="${REF_NAME#fuzz-soak/}"
+            case "${branch_profile}" in
+              smoke|short|medium|deep|marathon)
+                profile="${branch_profile}"
+                ;;
+              *)
+                profile="short"
+                ;;
+            esac
+          fi
+          module_scope="${INPUT_MODULE:-all}"
+
+          args=(--profile "${profile}" --module "${module_scope}")
+          if [ -n "${INPUT_FUZZTIME}" ]; then
+            args+=(--fuzztime "${INPUT_FUZZTIME}")
+          fi
+
+          rc=0
+          ./scripts/fuzz-soak.sh "${args[@]}" 2>&1 | tee "${RUNNER_TEMP}/fuzz-soak.out" || rc=$?
+          {
+            echo "## Fuzz Soak Results (\`${profile}\`)"
+            echo ""
+            echo '```text'
+            cat "${RUNNER_TEMP}/fuzz-soak.out"
+            echo '```'
+          } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${rc}"
+
+      - name: Upload fuzz crash reproducers on failure
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: fuzz-crash-corpus
+          if-no-files-found: ignore
+          path: |
+            testdata/fuzz/**
+            awskms/testdata/fuzz/**
+            gcpkms/testdata/fuzz/**

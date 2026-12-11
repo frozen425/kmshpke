@@ -4,10 +4,9 @@ import (
 	"context"
 	"crypto/hpke"
 	"encoding/base64"
-	"log"
-
 	"flag"
 	"fmt"
+	"log"
 	"os"
 
 	"github.com/aws/aws-sdk-go-v2/config"
@@ -16,34 +15,34 @@ import (
 )
 
 var (
-	kmsURI        = flag.String("kmsURI", "arn:aws:kms:us-east-2:291738886548:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7", "PrivateKey Key on KMS")
-	encryptedBlob = flag.String("encryptedBlob", "/tmp/encrypted.json", "Encrypted Blob")
-	publicKey     = flag.String("publicKey", "certs/pub-ml-kem-768-public-awskms.pem", "Public Key")
+	kmsURI    = flag.String("kmsURI", "arn:aws:kms:us-east-2:123456789012:key/44bf6a95-1106-42bc-b6d8-fe1fc724c3f7", "PrivateKey Key ARN or Key ID on AWS KMS")
+	publicKey = flag.String("publicKey", "certs/pub-ml-kem-768-public-awskms.pem", "Public Key PEM path")
 )
 
 func main() {
 	flag.Parse()
 
-	cfg, err := config.LoadDefaultConfig(context.TODO())
+	ctx := context.Background()
+	cfg, err := config.LoadDefaultConfig(ctx)
 	if err != nil {
-		log.Fatalf("unable to load SDK config, %v", err)
+		log.Fatalf("unable to load AWS SDK config: %v", err)
 	}
 
 	kmsClient := kms.NewFromConfig(cfg)
 
 	pubPEMBytes, err := os.ReadFile(*publicKey)
 	if err != nil {
-		panic(err)
+		log.Fatalf("unable to read public key PEM: %v", err)
 	}
 	fmt.Println(string(pubPEMBytes))
 
 	encapKey, err := awskms.NewEncapsulatorMLKEM768(pubPEMBytes, "", nil)
 	if err != nil {
-		panic(err)
+		log.Fatalf("unable to create ML-KEM-768 encapsulator: %v", err)
 	}
 	hpkePub, err := hpke.NewMLKEMPublicKey(encapKey)
 	if err != nil {
-		panic(err)
+		log.Fatalf("unable to create HPKE public key: %v", err)
 	}
 
 	kdf := hpke.HKDFSHA256()
@@ -53,50 +52,47 @@ func main() {
 	plaintext := []byte("secret payload")
 	ciphertext, err := hpke.Seal(hpkePub, kdf, aead, info, plaintext)
 	if err != nil {
-		panic(err)
+		log.Fatalf("hpke.Seal failed: %v", err)
 	}
 
 	fmt.Printf("Encapsulated secret %s\n", base64.StdEncoding.EncodeToString(ciphertext))
 
 	decapKey, err := awskms.NewDecapsulatorMLKEM768(*kmsURI, kmsClient)
 	if err != nil {
-		panic(err)
+		log.Fatalf("unable to create KMS decapsulator: %v", err)
 	}
 
 	hpkePriv, err := hpke.NewMLKEMPrivateKey(decapKey)
 	if err != nil {
-		panic(err)
+		log.Fatalf("unable to create HPKE private key: %v", err)
 	}
 
-	recoveredplaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
+	recoveredPlaintext, err := hpke.Open(hpkePriv, kdf, aead, info, ciphertext)
 	if err != nil {
-		panic(err)
+		log.Fatalf("hpke.Open failed: %v", err)
 	}
 
-	fmt.Printf("Decapsulated: %s\n", string(recoveredplaintext))
+	fmt.Printf("Decapsulated: %s\n\n", string(recoveredPlaintext))
 
-	/// *************************
-
-	fmt.Println()
-
+	aad := []byte("my-message-aad")
 	enc, sender, err := hpke.NewSender(hpkePub, kdf, aead, info)
 	if err != nil {
-		panic(err)
+		log.Fatalf("hpke.NewSender failed: %v", err)
 	}
-	sciphertext, err := sender.Seal(info, []byte("secret message"))
+	sciphertext, err := sender.Seal(aad, []byte("secret message"))
 	if err != nil {
-		panic(err)
+		log.Fatalf("sender.Seal failed: %v", err)
 	}
 	fmt.Printf("Encapsulated secret %s\n", base64.StdEncoding.EncodeToString(sciphertext))
+
 	recipient, err := hpke.NewRecipient(enc, hpkePriv, kdf, aead, info)
 	if err != nil {
-		panic(err)
+		log.Fatalf("hpke.NewRecipient failed: %v", err)
 	}
-	cplaintext, err := recipient.Open(info, sciphertext)
+	cplaintext, err := recipient.Open(aad, sciphertext)
 	if err != nil {
-		panic(err)
+		log.Fatalf("recipient.Open failed: %v", err)
 	}
 
 	fmt.Printf("Decapsulated: %s\n", string(cplaintext))
-
 }
